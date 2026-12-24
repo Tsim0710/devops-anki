@@ -108,7 +108,7 @@
   domain: k8s
   subtopic: kubelet-runtime
   difficulty: middle
-  source: theory
+  source: [theory, interview]
   type: basic
   verified: false
   prompt: |

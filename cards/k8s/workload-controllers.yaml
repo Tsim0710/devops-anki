@@ -6,7 +6,7 @@
   domain: k8s
   subtopic: workload-controllers
   difficulty: junior
-  source: theory
+  source: [theory, interview]
   type: basic
   verified: false
   prompt: |
@@ -104,7 +104,7 @@
   domain: k8s
   subtopic: workload-controllers
   difficulty: middle
-  source: theory
+  source: [theory, interview]
   type: basic
   verified: false
   prompt: |

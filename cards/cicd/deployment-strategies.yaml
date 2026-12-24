@@ -68,7 +68,7 @@
   domain: cicd
   subtopic: deployment-strategies
   difficulty: middle
-  source: core
+  source: [core, interview]
   type: basic
   verified: false
   prompt: |
