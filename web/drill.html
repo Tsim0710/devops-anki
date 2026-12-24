@@ -284,7 +284,8 @@ b, strong { font-weight: 600; }
   </header>
 
   <div class="filters">
-    <div class="row" id="domains"><span class="row-label">тема</span></div>
+    <div class="row" id="modes"><span class="row-label">режим и размер подхода</span></div>
+    <div class="row" id="domains"></div>
     <div class="row" id="subtopics"></div>
     <div class="row" id="levels">
       <span class="row-label">уровень</span>
@@ -298,7 +299,7 @@ b, strong { font-weight: 600; }
 
 <footer class="actions"><div class="actions-in" id="actions"></div></footer>
 
-<script>const CARDS = /*__CARDS__*/[];</script>
+<script>const CARDS = /*__CARDS__*/[]; const MODULES = /*__MODULES__*/[];</script>
 <script>
 (function () {
   "use strict";
@@ -308,7 +309,12 @@ b, strong { font-weight: 600; }
     { id: "middle", label: "middle", color: "var(--middle)" },
     { id: "senior", label: "senior", color: "var(--senior)" }
   ];
-  var KEY_F = "drill.filters.v1";
+  var LIMITS = [
+    { id: 10, label: "10 карт" },
+    { id: 20, label: "20 карт" },
+    { id: 0, label: "все" }
+  ];
+  var KEY_F = "drill.filters.v2";
   var KEY_P = "drill.progress.v1";
 
   function load(key, fallback) {
@@ -321,14 +327,55 @@ b, strong { font-weight: 600; }
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
   }
 
-  var filters = load(KEY_F, null) || { domain: null, subtopic: null, levels: ["junior", "middle", "senior"] };
+  var hasUnlocked = CARDS.some(function (c) { return c.unlocked; });
+  var filters = load(KEY_F, null) || {
+    mode: hasUnlocked ? "unlocked" : "all",
+    module: null,
+    domain: null,
+    subtopic: null,
+    limit: 10,
+    levels: ["junior", "middle", "senior"]
+  };
+  if (!filters.mode) filters.mode = hasUnlocked ? "unlocked" : "all";
+  if (typeof filters.limit !== "number") filters.limit = 10;
   if (!Array.isArray(filters.levels) || !filters.levels.length) filters.levels = ["junior", "middle", "senior"];
+
+  // Прямые URL-параметры из Telegram (?mode=unlocked&mod=m04-gitops-argocd&n=10&lvl=junior,middle)
+  try {
+    var qs = new URLSearchParams(window.location.search || "");
+    if (qs.get("mode") === "unlocked" || qs.get("mode") === "all") {
+      filters.mode = qs.get("mode");
+    }
+    if (qs.has("mod")) {
+      var mId = qs.get("mod") || null;
+      var okMod = MODULES.some(function (m) { return m.id === mId && m.unlocked; });
+      filters.module = okMod ? mId : null;
+      filters.mode = "unlocked";
+    }
+    if (qs.has("domain")) {
+      filters.mode = "all";
+      filters.domain = qs.get("domain") || null;
+      filters.subtopic = qs.get("sub") || null;
+    }
+    if (qs.has("n")) {
+      var rawN = qs.get("n");
+      filters.limit = rawN === "all" || rawN === "0" ? 0 : (parseInt(rawN, 10) || 10);
+    }
+    if (qs.has("lvl")) {
+      var lv = qs.get("lvl").split(",").filter(function (x) {
+        return ["junior", "middle", "senior"].indexOf(x) >= 0;
+      });
+      if (lv.length) filters.levels = lv;
+    }
+  } catch (e) {}
+
   var progress = load(KEY_P, {}) || {};
 
-  var queue = [], pos = 0, revealed = false, picked = null;
+  var queue = [], poolTotal = 0, pos = 0, revealed = false, picked = null;
   var stats = { right: 0, wrong: 0, missed: [] };
 
   var $stat = document.getElementById("stat");
+  var $modes = document.getElementById("modes");
   var $domains = document.getElementById("domains");
   var $subs = document.getElementById("subtopics");
   var $levels = document.getElementById("levels");
@@ -348,19 +395,31 @@ b, strong { font-weight: 600; }
     });
     return seen.sort();
   }
+  function unlockedModules() {
+    return MODULES.filter(function (m) {
+      return m.unlocked && CARDS.some(function (c) { return c.unlocked && c.module === m.id; });
+    });
+  }
   function matches(c) {
+    if (filters.levels.indexOf(c.difficulty) < 0) return false;
+    if (filters.mode === "unlocked") {
+      if (!c.unlocked) return false;
+      if (filters.module && c.module !== filters.module) return false;
+      return true;
+    }
     if (filters.domain && c.domain !== filters.domain) return false;
     if (filters.subtopic && c.subtopic !== filters.subtopic) return false;
-    return filters.levels.indexOf(c.difficulty) >= 0;
+    return true;
   }
   function box(c) { var b = progress[c.id]; return typeof b === "number" ? b : 0; }
 
   function rebuild() {
     var pool = CARDS.filter(matches);
+    poolTotal = pool.length;
     // сначала то, что хуже знаешь; внутри одной корзины — вперемешку
     pool.forEach(function (c) { c._r = Math.random(); });
     pool.sort(function (a, b) { return (box(a) - box(b)) || (a._r - b._r); });
-    queue = pool;
+    queue = filters.limit > 0 ? pool.slice(0, filters.limit) : pool;
     pos = 0; revealed = false; picked = null;
     stats = { right: 0, wrong: 0, missed: [] };
     save(KEY_F, filters);
@@ -379,38 +438,76 @@ b, strong { font-weight: 600; }
   }
 
   function renderFilters() {
-    $domains.querySelectorAll(".chip").forEach(function (n) { n.remove(); });
+    $modes.querySelectorAll(".chip").forEach(function (n) { n.remove(); });
+    $domains.innerHTML = "";
     $subs.innerHTML = "";
     $levels.querySelectorAll(".chip").forEach(function (n) { n.remove(); });
 
-    $domains.appendChild(chip("всё", !filters.domain, function () {
-      filters.domain = null; filters.subtopic = null; rebuild();
-    }, CARDS.length));
+    var unlockedCount = CARDS.filter(function (c) { return c.unlocked; }).length;
+    if (hasUnlocked) {
+      $modes.appendChild(chip("🎯 пройденное", filters.mode === "unlocked", function () {
+        filters.mode = "unlocked"; rebuild();
+      }, unlockedCount));
+      $modes.appendChild(chip("📚 вся база", filters.mode === "all", function () {
+        filters.mode = "all"; rebuild();
+      }, CARDS.length));
+    }
 
-    domains().forEach(function (d) {
-      var n = CARDS.filter(function (c) { return c.domain === d; }).length;
-      $domains.appendChild(chip(d, filters.domain === d, function () {
-        filters.domain = filters.domain === d ? null : d;
-        filters.subtopic = null;
-        rebuild();
-      }, n));
+    LIMITS.forEach(function (lim) {
+      $modes.appendChild(chip(lim.label, filters.limit === lim.id, function () {
+        filters.limit = lim.id; rebuild();
+      }));
     });
 
-    if (filters.domain) {
-      var lbl = document.createElement("span");
-      lbl.className = "row-label";
-      lbl.textContent = "подтема";
-      $subs.appendChild(lbl);
-      $subs.appendChild(chip("вся тема", !filters.subtopic, function () {
-        filters.subtopic = null; rebuild();
-      }));
-      subtopics(filters.domain).forEach(function (s) {
-        var n = CARDS.filter(function (c) { return c.domain === filters.domain && c.subtopic === s; }).length;
-        $subs.appendChild(chip(s, filters.subtopic === s, function () {
-          filters.subtopic = filters.subtopic === s ? null : s;
+    if (filters.mode === "unlocked" && hasUnlocked) {
+      var mlbl = document.createElement("span");
+      mlbl.className = "row-label";
+      mlbl.textContent = "пройденные модули буткемпа";
+      $domains.appendChild(mlbl);
+      $domains.appendChild(chip("все пройденные", !filters.module, function () {
+        filters.module = null; rebuild();
+      }, unlockedCount));
+      unlockedModules().forEach(function (m) {
+        var n = CARDS.filter(function (c) { return c.unlocked && c.module === m.id; }).length;
+        $domains.appendChild(chip(m.title, filters.module === m.id, function () {
+          filters.module = filters.module === m.id ? null : m.id;
           rebuild();
         }, n));
       });
+    } else {
+      var dlbl = document.createElement("span");
+      dlbl.className = "row-label";
+      dlbl.textContent = "тема";
+      $domains.appendChild(dlbl);
+      $domains.appendChild(chip("всё", !filters.domain, function () {
+        filters.domain = null; filters.subtopic = null; rebuild();
+      }, CARDS.length));
+
+      domains().forEach(function (d) {
+        var n = CARDS.filter(function (c) { return c.domain === d; }).length;
+        $domains.appendChild(chip(d, filters.domain === d, function () {
+          filters.domain = filters.domain === d ? null : d;
+          filters.subtopic = null;
+          rebuild();
+        }, n));
+      });
+
+      if (filters.domain) {
+        var lbl = document.createElement("span");
+        lbl.className = "row-label";
+        lbl.textContent = "подтема";
+        $subs.appendChild(lbl);
+        $subs.appendChild(chip("вся тема", !filters.subtopic, function () {
+          filters.subtopic = null; rebuild();
+        }));
+        subtopics(filters.domain).forEach(function (s) {
+          var n = CARDS.filter(function (c) { return c.domain === filters.domain && c.subtopic === s; }).length;
+          $subs.appendChild(chip(s, filters.subtopic === s, function () {
+            filters.subtopic = filters.subtopic === s ? null : s;
+            rebuild();
+          }, n));
+        });
+      }
     }
 
     LEVELS.forEach(function (l) {
@@ -622,7 +719,10 @@ b, strong { font-weight: 600; }
         render();
       }));
     }
-    $actions.appendChild(button("Ещё раз", "весь набор", missed.length ? "" : "primary", rebuild));
+    var nextHint = filters.limit > 0 && poolTotal > filters.limit
+      ? "следующие " + filters.limit + " из " + poolTotal
+      : "весь набор";
+    $actions.appendChild(button("Ещё подход", nextHint, missed.length ? "" : "primary", rebuild));
   }
 
   document.addEventListener("keydown", function (e) {

@@ -33,7 +33,10 @@
         "gcp",
         "cloudflare",
         "git",
-        "observability"
+        "observability",
+        "databases",
+        "messaging",
+        "vault"
       ]
     },
     "subtopic": {

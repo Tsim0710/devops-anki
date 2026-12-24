@@ -195,6 +195,84 @@ def load_schema() -> dict:
     return json.loads((ROOT / "schema.json").read_text(encoding="utf-8"))
 
 
+def load_curriculum() -> dict:
+    p = ROOT / "curriculum.yaml"
+    if not p.exists():
+        return {"modules": []}
+    return yaml.safe_load(p.read_text(encoding="utf-8")) or {"modules": []}
+
+
+def resolve_curriculum(cards, curriculum: dict) -> tuple[dict[str, tuple[str, bool]], list[dict]]:
+    """Возвращает (card_id -> (module_id, unlocked), список модулей для UI).
+    Точные id карт (`cards`) имеют приоритет над групповыми `subtopics`."""
+    modules = curriculum.get("modules") or []
+    by_id: dict[str, tuple[str, bool]] = {}
+    by_sub: dict[str, tuple[str, bool]] = {}
+    ui_modules: list[dict] = []
+
+    for m in modules:
+        mid = m["id"]
+        unlocked = bool(m.get("unlocked"))
+        ui_modules.append({"id": mid, "title": m["title"], "unlocked": unlocked})
+        for cid in m.get("cards") or []:
+            if cid not in by_id:
+                by_id[cid] = (mid, unlocked)
+        for sub in m.get("subtopics") or []:
+            if sub not in by_sub:
+                by_sub[sub] = (mid, unlocked)
+
+    resolved: dict[str, tuple[str, bool]] = {}
+    for _, _, card in cards:
+        if not isinstance(card, dict) or "id" not in card:
+            continue
+        cid = card["id"]
+        key_sub = f"{card.get('domain')}/{card.get('subtopic')}"
+        if cid in by_id:
+            resolved[cid] = by_id[cid]
+        elif key_sub in by_sub:
+            resolved[cid] = by_sub[key_sub]
+    return resolved, ui_modules
+
+
+def validate_curriculum(cards, taxonomy: dict[str, list[str]], curriculum: dict) -> list[str]:
+    errors: list[str] = []
+    modules = curriculum.get("modules")
+    if not isinstance(modules, list) or not modules:
+        return ["curriculum.yaml: список modules пуст или отсутствует"]
+
+    active_ids = {
+        c["id"] for _, _, c in cards
+        if isinstance(c, dict) and "id" in c and not c.get("deprecated")
+    }
+    valid_subs = {f"{dom}/{sub}" for dom, subs in taxonomy.items() for sub in (subs or [])}
+    seen_mods: set[str] = set()
+
+    for m in modules:
+        mid = m.get("id", "<нет id>")
+        if mid in seen_mods:
+            errors.append(f"curriculum.yaml: дубликат модуля {mid}")
+        seen_mods.add(mid)
+        if not m.get("title"):
+            errors.append(f"curriculum.yaml ({mid}): нет title")
+        if not isinstance(m.get("unlocked"), bool):
+            errors.append(f"curriculum.yaml ({mid}): unlocked должен быть true/false")
+        for cid in m.get("cards") or []:
+            if cid not in active_ids:
+                errors.append(f"curriculum.yaml ({mid}): карта '{cid}' не найдена среди активных")
+        for sub in m.get("subtopics") or []:
+            if sub not in valid_subs:
+                errors.append(f"curriculum.yaml ({mid}): подтема '{sub}' отсутствует в taxonomy.yaml")
+
+    resolved, _ = resolve_curriculum(cards, curriculum)
+    orphans = sorted(active_ids - set(resolved))
+    if orphans:
+        errors.append(
+            f"curriculum.yaml: {len(orphans)} активных карт не привязаны ни к одному модулю "
+            f"(пример: {', '.join(orphans[:5])})"
+        )
+    return errors
+
+
 def load_cards() -> list[tuple[Path, int, dict]]:
     """-> [(файл, индекс в файле, карта)] для внятных сообщений об ошибках."""
     out: list[tuple[Path, int, dict]] = []
@@ -424,14 +502,16 @@ def build(cards) -> dict:
 
 # ----------------------------------------------------------------------- веб-тренажёр
 
-def web_payload(cards) -> list[dict]:
+def web_payload(cards, curriculum: dict | None = None) -> list[dict]:
     """Те же карты, что в .apkg, но для веб-тренажёра. Рендер общий с Anki —
     один источник правды на разметку."""
+    resolved, _ = resolve_curriculum(cards, curriculum or {"modules": []})
     out = []
     for _, _, card in cards:
         if card.get("deprecated"):
             continue
         src = card["source"]
+        mod_id, unlocked = resolved.get(card["id"], ("", False))
         item = {
             "id": card["id"],
             "domain": card["domain"],
@@ -441,6 +521,8 @@ def web_payload(cards) -> list[dict]:
             "type": card.get("type", "basic"),
             "situational": bool(card.get("situational")),
             "verified": bool(card.get("verified")),
+            "module": mod_id,
+            "unlocked": unlocked,
             "prompt": render(card["prompt"]),
             "explanation": render(card["explanation"]),
         }
@@ -473,17 +555,20 @@ PAGE_HEAD = """<!doctype html>
 """
 
 
-def build_web(cards) -> int:
+def build_web(cards, curriculum: dict | None = None) -> int:
     """Две сборки одной страницы:
       build/drill.html — фрагмент для Artifact (там свой doctype и head);
       build/index.html — самостоятельный документ для GitHub Pages.
     Карты вшиты внутрь, за данными страница никуда не ходит."""
+    curr = curriculum if curriculum is not None else load_curriculum()
+    _, ui_modules = resolve_curriculum(cards, curr)
     template = (ROOT / "web" / "drill.html").read_text(encoding="utf-8")
-    payload = web_payload(cards)
+    payload = web_payload(cards, curr)
     marker = "/*__CARDS__*/[]"
     if marker not in template:
         raise SystemExit("web/drill.html: не найден маркер для подстановки карт")
     page = template.replace(marker, json.dumps(payload, ensure_ascii=False))
+    page = page.replace("/*__MODULES__*/[]", json.dumps(ui_modules, ensure_ascii=False))
 
     BUILD_DIR.mkdir(exist_ok=True)
     (BUILD_DIR / "drill.html").write_text(page, encoding="utf-8")
@@ -531,7 +616,10 @@ def main() -> int:
         print_index(cards, args.index or None)
         return 0
 
-    errors, warnings = validate(cards, load_taxonomy(), load_schema())
+    tax = load_taxonomy()
+    curr = load_curriculum()
+    errors, warnings = validate(cards, tax, load_schema())
+    errors.extend(validate_curriculum(cards, tax, curr))
     for w in warnings:
         print(f"WARN  {w}", file=sys.stderr)
     if errors:
@@ -548,7 +636,7 @@ def main() -> int:
         print(f"NOTE  {note}", file=sys.stderr)
 
     manifest = build(cards)
-    n_web = build_web(cards)
+    n_web = build_web(cards, curr)
     print(f"OK: {manifest['count']} карт -> build/devops.apkg")
     print(f"    деки: {', '.join(manifest['decks'])}")
     print(f"    {n_web} карт -> build/drill.html + build/index.html (тренажёр)")

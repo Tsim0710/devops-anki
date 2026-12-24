@@ -168,3 +168,23 @@ aws:
   - lambda-serverless
   - kms-secrets
   - cost-billing
+
+databases:
+  - storage-wal-mvcc
+  - replication-slots
+  - backup-pitr
+  - pooling-pgbouncer
+  - cnpg-ha
+  - query-tuning
+
+messaging:
+  - redis-cache-eviction
+  - redis-ha-persistence
+  - rabbitmq-routing-ack
+  - rabbitmq-dlq-quorum
+  - keda-autoscaling
+
+vault:
+  - seal-architecture
+  - auth-policies
+  - external-secrets

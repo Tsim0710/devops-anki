@@ -237,5 +237,7 @@ def test_similar_prompts_warn(ctx):
 
 
 def test_repo_cards_are_valid(ctx):
-    errors, _ = B.validate(B.load_cards(), *ctx)
+    cards = B.load_cards()
+    errors, _ = B.validate(cards, *ctx)
     assert errors == []
+    assert B.validate_curriculum(cards, ctx[0], B.load_curriculum()) == []
