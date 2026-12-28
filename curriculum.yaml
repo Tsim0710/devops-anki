@@ -77,8 +77,23 @@ modules:
       - cicd-argocd-009
       - cicd-argocd-010
 
+  - id: m05a-helm-secrets
+    title: "M05a · Helm под капотом и Секреты в GitOps"
+    unlocked: true
+    cards:
+      - k8s-packaging-gitops-001
+      - k8s-packaging-gitops-004
+      - k8s-packaging-gitops-006
+      - k8s-packaging-gitops-009
+      - k8s-packaging-gitops-014
+      - k8s-packaging-gitops-016
+      - k8s-packaging-gitops-019
+      - k8s-packaging-gitops-020
+      - k8s-packaging-gitops-021
+      - k8s-packaging-gitops-022
+
   - id: m05-helm-rollouts
-    title: "M05 · Helm под капотом и Canary Rollouts"
+    title: "M05b · Прогрессивная доставка: Canary и Rollouts"
     unlocked: false
     subtopics:
       - k8s/packaging-gitops

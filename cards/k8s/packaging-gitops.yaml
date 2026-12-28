@@ -369,3 +369,81 @@
     потому что цена обнаружения после пуша всегда включает ротацию, а она бывает
     болезненной.
   ref: "https://kubernetes.io/docs/concepts/configuration/secret/"
+
+- id: k8s-packaging-gitops-019
+  domain: k8s
+  subtopic: packaging-gitops
+  difficulty: junior
+  source: core
+  type: basic
+  verified: false
+  prompt: |
+    За что в `Chart.yaml` отвечают поля `version` и `appVersion`?
+  answer: |
+    `version` — версия **самого Helm-чарта** (шаблонов и упаковки); `appVersion` —
+    версия **приложения** внутри контейнера, которое разворачивает этот чарт.
+  explanation: |
+    Жизненные циклы пакета и бинарника независимы: если поправили порт в шаблоне
+    `Service` или добавили новый флаг в `values.yaml` без обновления самого софта,
+    поднимают именно `version`, чтобы репозитории и GitOps-агенты увидели новую
+    ревизию чарта.
+  ref: "https://helm.sh/docs/topics/charts/"
+
+- id: k8s-packaging-gitops-020
+  domain: k8s
+  subtopic: packaging-gitops
+  difficulty: junior
+  source: core
+  type: basic
+  verified: false
+  prompt: |
+    Какой источник значений победит при запуске `helm upgrade` с базовым `values.yaml`,
+    несколькими файлами `-f` и флагом `--set`?
+  answer: |
+    Приоритет растёт слева направо: `values.yaml` чарта → файлы `-f` в порядке их
+    перечисления (правый перетирает левый) → флаг `--set`, который перебивает любые файлы.
+  explanation: |
+    Helm последовательно сливает словари параметров в порядке аргументов CLI, не глядя
+    на имена файлов: в команде `-f prod.yaml -f common.yaml` ключи из `common.yaml`
+    перепишут `prod.yaml`, поэтому порядок флагов критичен.
+  ref: "https://helm.sh/docs/helm/helm_upgrade/"
+
+- id: k8s-packaging-gitops-021
+  domain: k8s
+  subtopic: packaging-gitops
+  difficulty: middle
+  source: [theory, interview]
+  type: basic
+  verified: false
+  prompt: |
+    Чарт `cert-manager` выкатили через Argo CD, но `helm list -A` в кластере пуст. Почему?
+  answer: |
+    Helm 3 ведёт учёт релизов через объекты `Secret` типа `helm.sh/release.v1`, а Argo CD
+    **не вызывает** `helm install` — его `repo-server` рендерит манифесты через `helm template`
+    и применяет их как обычный YAML.
+  explanation: |
+    Поскольку императивный клиент Helm при такой модели в API кластера не пишет,
+    релизные `Secret` и замки `pending-upgrade` не создаются вовсе, а историей версий
+    и откатом (`git revert`) управляет сам Argo CD по коммитам в Git.
+  ref: "https://argo-cd.readthedocs.io/en/stable/user-guide/helm/"
+
+- id: k8s-packaging-gitops-022
+  domain: k8s
+  subtopic: packaging-gitops
+  difficulty: middle
+  source: interview
+  type: basic
+  situational: true
+  verified: false
+  prompt: |
+    Обновили версию чарта `kube-prometheus-stack`, но новый `ServiceMonitor` падает
+    на синхронизации с `unknown field` для свежего поля из этого релиза. С чего начать?
+  answer: |
+    Проверить схему **CRD** `servicemonitors.monitoring.coreos.com` в кластере и отдельно
+    применить обновлённые манифесты CRD новой версии оператора через `kubectl apply`.
+  explanation: |
+    Ресурсы операторов (`ServiceMonitor`, `Certificate`, `ExternalSecret`) описаны
+    cluster-scoped объектами CRD. Штатный `helm upgrade` каталог `crds/` игнорирует,
+    чтобы не задеть чужие объекты в кластере, поэтому после подъёма версии чарта
+    схема API сама не расширяется.
+  ref: "https://helm.sh/docs/chart_best_practices/custom_resource_definitions/"
