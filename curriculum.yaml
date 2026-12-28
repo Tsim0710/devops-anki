@@ -99,6 +99,38 @@ modules:
       - k8s/packaging-gitops
       - cicd/deployment-strategies
 
+  - id: m06a-git-core
+    title: "M06a · Git Internals: объекты, rebase, reflog, worktree и защита"
+    unlocked: true
+    cards:
+      - git-refs-internals-001
+      - git-refs-internals-002
+      - git-refs-internals-003
+      - git-refs-internals-004
+      - git-refs-internals-006
+      - git-refs-internals-008
+      - git-refs-internals-009
+      - git-refs-internals-012
+      - git-branching-006
+      - git-branching-008
+      - git-branching-009
+      - git-branching-010
+      - git-merge-rebase-001
+      - git-merge-rebase-002
+      - git-merge-rebase-008
+      - git-history-rewrite-001
+      - git-history-rewrite-002
+      - git-history-rewrite-003
+      - git-history-rewrite-005
+      - git-history-rewrite-006
+      - git-history-rewrite-007
+      - git-hooks-001
+      - git-hooks-002
+      - git-hooks-003
+      - git-hosting-platforms-003
+      - git-troubleshooting-001
+      - git-troubleshooting-003
+
   - id: m06-git-docker-cicd
     title: "M06 · Git, Docker Internals и Безопасность CI/CD"
     unlocked: false
