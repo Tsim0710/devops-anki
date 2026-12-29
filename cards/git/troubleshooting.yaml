@@ -283,3 +283,24 @@
     в статусе — отдельный симптом: их не должно быть в отслеживаемых вовсе,
     и правильное лечение это `.gitignore` плюс `git rm --cached`.
   ref: "https://git-scm.com/docs/git-status"
+
+- id: git-troubleshooting-015
+  domain: git
+  subtopic: troubleshooting
+  difficulty: middle
+  source: interview
+  type: basic
+  situational: true
+  verified: false
+  prompt: |
+    После релиза из 300 коммитов (у всех зелёный CI) на проде началась утечка памяти,
+    которую воспроизводит локальный скрипт за 5 секунд. Как быстрее всего вычислить
+    виновный коммит?
+  answer: |
+    Запустить бинарный поиск `git bisect start HEAD <тег_прошлого_релиза>` и автоматизировать
+    проверку через `git bisect run ./check_leak.sh`.
+  explanation: |
+    Зелёный статус CI означает лишь прохождение существующих тестов, но не отсутствие новой
+    регрессии. Бинарный поиск делит диапазон из 300 коммитов пополам на каждом шаге и находит
+    точный коммит-виновник за 8–9 итераций в полностью автоматическом режиме.
+  ref: "https://git-scm.com/docs/git-bisect"

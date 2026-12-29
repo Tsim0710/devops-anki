@@ -131,9 +131,9 @@ modules:
       - git-troubleshooting-001
       - git-troubleshooting-003
 
-  - id: m06-git-docker-cicd
-    title: "M06 · Git, Docker Internals и Безопасность CI/CD"
-    unlocked: false
+  - id: m06b-git-workflows-ci
+    title: "M06b · Git Pro: reset, bisect, submodules, workflows, CI и доступы"
+    unlocked: true
     subtopics:
       - git/refs-internals
       - git/branching
@@ -144,6 +144,11 @@ modules:
       - git/hosting-platforms
       - git/submodules
       - git/troubleshooting
+
+  - id: m06-git-docker-cicd
+    title: "M06c · Docker Internals и Безопасность CI/CD"
+    unlocked: false
+    subtopics:
       - docker/images
       - docker/dockerfile
       - docker/layers-cache

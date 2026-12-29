@@ -203,3 +203,25 @@
     Приложение решает обе проблемы — у него своя личность и свой набор прав,
     не связанный с чьей-то учётной записью.
   ref: "https://docs.github.com/apps/creating-github-apps/about-creating-github-apps"
+
+- id: git-hosting-platforms-011
+  domain: git
+  subtopic: hosting-platforms
+  difficulty: middle
+  source: interview
+  type: basic
+  situational: true
+  verified: false
+  prompt: |
+    Сотрудник уволился, его учётку в GitHub деактивировали — и ночью Argo CD
+    потерял доступ к приватному GitOps-репозиторию (`authentication required`).
+    Что было настроено неверно и чем заменить креды?
+  answer: |
+    Репозиторий был подключён через личный **Personal Access Token (PAT)** сотрудника;
+    заменить его нужно на **Deploy Key** (read-only SSH-ключ на этот репозиторий) или
+    короткоживущий токен **GitHub App**.
+  explanation: |
+    Личный PAT живёт ровно столько, сколько активен аккаунт человека, и вдобавок даёт
+    доступ ко всем репозиториям владельца. Deploy Key привязан к конкретному репозиторию,
+    не зависит от кадровых изменений и ограничивает радиус поражения одной кодовой базой.
+  ref: "https://docs.github.com/authentication/connecting-to-github-with-ssh/managing-deploy-keys"

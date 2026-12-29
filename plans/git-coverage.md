@@ -2,9 +2,9 @@
 
 > Документ генерируется. Не правь руками: `python tools/coverage.py`.
 
-**Git.** 94 карты, 9 подтем из 9 в `taxonomy.yaml` — домен закрыт.
+**Git.** 96 карт, 9 подтем из 9 в `taxonomy.yaml` — домен закрыт.
 
-Уровни: 23 junior / 42 middle / 29 senior. Из них MCQ: 6. Не вычитано: 94.
+Уровни: 23 junior / 44 middle / 29 senior. Из них MCQ: 6. Не вычитано: 96.
 
 Карты: `cards/git/<subtopic>.yaml`. Тренажёр: https://tsim0710.github.io/devops-anki/
 
@@ -17,13 +17,13 @@
 | `branching` | 4 | 4 | 2 | **10** |
 | `history-rewrite` | 1 | 4 | 3 | **8** |
 | `hooks` | 2 | 4 | 2 | **8** |
-| `hosting-platforms` | 3 | 4 | 3 | **10** |
+| `hosting-platforms` | 3 | 5 | 3 | **11** |
 | `merge-rebase` | 3 | 6 | 5 | **14** |
 | `refs-internals` | 2 | 6 | 4 | **12** |
 | `submodules` | 2 | 3 | 3 | **8** |
-| `troubleshooting` | 4 | 6 | 4 | **14** |
+| `troubleshooting` | 4 | 7 | 4 | **15** |
 | `workflows` | 2 | 5 | 3 | **10** |
-| **итого** | 23 | 42 | 29 | **94** |
+| **итого** | 23 | 44 | 29 | **96** |
 
 ---
 
@@ -32,6 +32,7 @@
 | источник | карт |
 |---|--:|
 | `core` — по официальной документации | 94 |
+| `interview` — формулировки реальных собесовых вопросов | 2 |
 
 ---
 
